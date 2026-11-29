@@ -163,7 +163,11 @@ def nba_premiere() -> None:
         sn, st, ls = it["snippet"], it["status"], it.get("liveStreamingDetails") or {}
         print(f"   {d} {m:10} {vid} live={sn.get('liveBroadcastContent')} upload={st.get('uploadStatus')} "
               f"privacy={st.get('privacyStatus')} embed={st.get('embeddable')} pub={sn['publishedAt'][5:16]} "
-              f"sched={ls.get('scheduledStartTime', '')[5:16]} actual={ls.get('actualStartTime', '')[5:16]} {src}")
+              f"sched={ls.get('scheduledStartTime', '')[5:16]} {src}")
+        cd = it["contentDetails"]
+        rr = cd.get("regionRestriction") or {}
+        tw = "TW 被擋" if ("allowed" in rr and "TW" not in rr["allowed"]) or "TW" in rr.get("blocked", []) else "TW 可播"
+        print(f"        {tw} region={json.dumps(rr)[:120]} rating={cd.get('contentRating') or {}} licensed={cd.get('licensedContent')} def={cd.get('definition')}")
 
 
 if __name__ == "__main__":
