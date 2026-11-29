@@ -139,8 +139,37 @@ def athlete() -> None:
         print(f"   {'✅' if x.get('ok') else '❌'} {pub} {x.get('dur', 0)//60:>3}:{x.get('dur', 0)%60:02d} {ch[:16]:16} {t[:80]}")
 
 
+def nba_premiere() -> None:
+    """檢查網站用到的 NBA 影片：是不是首播（Premiere）／直播，首播前嵌入會是黑畫面。"""
+    print("\n" + "=" * 70 + "\n== D. NBA 影片狀態（首播、上傳狀態）\n" + "=" * 70)
+    data_dir = fetch.DATA_DIR
+    days = sorted(p.stem for p in data_dir.glob("????-??-??.json"))[-6:]
+    rows = []
+    for d in days:
+        for g in json.loads((data_dir / f"{d}.json").read_text())["games"]:
+            if g.get("video"):
+                rows.append((d, g["away"]["abbr"] + "@" + g["home"]["abbr"], g["video"]["id"], g["video"].get("src")))
+    ids = [r[2] for r in rows]
+    info = {}
+    for i in range(0, len(ids), 50):
+        dd = yt("videos", part="snippet,status,liveStreamingDetails,contentDetails", id=",".join(ids[i:i + 50]))
+        for it in dd.get("items", []):
+            info[it["id"]] = it
+    for d, m, vid, src in rows:
+        it = info.get(vid)
+        if not it:
+            print(f"   {d} {m:10} {vid} ❌ 影片不存在（被刪除？）")
+            continue
+        sn, st, ls = it["snippet"], it["status"], it.get("liveStreamingDetails") or {}
+        print(f"   {d} {m:10} {vid} live={sn.get('liveBroadcastContent')} upload={st.get('uploadStatus')} "
+              f"privacy={st.get('privacyStatus')} embed={st.get('embeddable')} pub={sn['publishedAt'][5:16]} "
+              f"sched={ls.get('scheduledStartTime', '')[5:16]} actual={ls.get('actualStartTime', '')[5:16]} {src}")
+
+
 if __name__ == "__main__":
     parts = sys.argv[1:] or ["climb", "athlete"]
+    if "nba" in parts:
+        nba_premiere()
     if "climb" in parts:
         climb()
     if "athlete" in parts:
