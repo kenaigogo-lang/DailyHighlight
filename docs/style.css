@@ -315,3 +315,4 @@ tr.cut-playin td { border-bottom: 2px dashed var(--muted); }
   .st-table th, .st-table td { padding: 6px 5px; }
   .legend-note { margin-left: 0; }
 }
+.cover-diag { color: #8b93a3; font-size: 11px; padding: 0 14px; text-align: center; line-height: 1.4; word-break: break-all; }

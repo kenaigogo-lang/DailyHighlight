@@ -113,6 +113,15 @@ async function openPlayer(li, video, opts = {}) {
   let stoppedAtEnd = false;
   let started = false;
   let ready = false;
+  // 診斷：記錄播放器經歷過的狀態，卡住時顯示在畫面上，方便回報
+  const STATE_ZH = { "-1": "未開始", 0: "已結束", 1: "播放中", 2: "暫停", 3: "緩衝中", 5: "已載入未播放" };
+  const trail = [];
+  let errCode = null;
+  const t0 = Date.now();
+  const note = (x) => trail.push(`${((Date.now() - t0) / 1000).toFixed(1)}s ${x}`);
+  const diag = () => `［診斷］影片 ${video.id}｜${ready ? "播放器已就緒" : "播放器未就緒"}｜` +
+    `狀態：${trail.slice(-4).join(" → ") || "無"}${errCode != null ? `｜錯誤碼 ${errCode}` : ""}｜` +
+    `${navigator.onLine ? "有網路" : "離線"}｜${new Date().toLocaleString("zh-TW", { hour12: false })}`;
 
   const sound = $(".sound", wrap);
   sound.hidden = true;
@@ -133,6 +142,16 @@ async function openPlayer(li, video, opts = {}) {
   };
   // 最後手段：讓使用者直接點 YouTube 自己的播放鈕
   const revealYouTube = () => { if (!started) cover.hidden = true; };
+  const showDiag = () => {
+    let d = $(".cover-diag", cover);
+    if (!d) {
+      d = document.createElement("small");
+      d.className = "cover-diag";
+      cover.append(d);
+    }
+    d.textContent = diag() + "（截圖這段給開發者）";
+    try { console.warn(diag()); } catch {}
+  };
 
   const player = new YT.Player(ytEl, {
     videoId: video.id,
@@ -144,6 +163,7 @@ async function openPlayer(li, video, opts = {}) {
     events: {
       onReady: () => {
         ready = true;
+        note("就緒");
         if (!duration) {
           duration = player.getDuration() || 0;
           if (duration && !fromZero) player.seekTo(halfAt(), true);
@@ -159,6 +179,7 @@ async function openPlayer(li, video, opts = {}) {
         }, 1200);
       },
       onStateChange: (e) => {
+        note(STATE_ZH[e.data] ?? e.data);
         const S = YT.PlayerState;
         if (e.data === S.PLAYING) {
           started = true;
@@ -174,12 +195,20 @@ async function openPlayer(li, video, opts = {}) {
       onError: (e) => {
         const why = { 2: "影片編號錯誤", 5: "這個瀏覽器無法播放", 100: "影片已被移除或設為私人",
           101: "影片擁有者不允許嵌入播放", 150: "影片擁有者不允許嵌入播放" }[e.data] || `錯誤代碼 ${e.data}`;
+        errCode = e.data;
+        note(`錯誤 ${e.data}`);
         showFail(`這支影片無法在這裡播放：${why}`);
+        showDiag();
       },
     },
   });
   // 播放器 15 秒內都沒準備好，就給出路，不要一直卡在「載入中」
-  setTimeout(() => { if (!ready && !started && !wrap.hidden) showFail("影片一直載入不出來"); }, 15000);
+  // 15 秒還沒開始播：不管卡在哪一步，都給出路並顯示診斷（以前只處理「播放器沒就緒」，就緒後卡住會一直黑畫面）
+  setTimeout(() => {
+    if (started || wrap.hidden) return;
+    showFail(ready ? "影片一直沒有開始播放" : "影片一直載入不出來");
+    showDiag();
+  }, 15000);
 
   // 結尾前自動停止，片尾推薦就不會出現
   timer = setInterval(() => {
